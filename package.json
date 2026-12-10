@@ -6,11 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cek": "node scripts/check-setup.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "dotenv": "^18.0.10",
     "mysql2": "^3.24.6",
     "next": "16.4.6",
     "react": "19.3.0",

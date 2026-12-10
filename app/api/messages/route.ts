@@ -1,7 +1,6 @@
-
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "crypto";
 import db from "@/lib/db";
+import { getSessionUser } from "@/lib/session";
 
 type MessageRow = {
   id: number;
@@ -14,26 +13,7 @@ type MessageRow = {
 
 // Memeriksa session dan mengambil ID user yang sedang login.
 async function getAuthenticatedUserId(request: NextRequest) {
-  const token = request.cookies.get("session_token")?.value;
-
-  if (!token) return null;
-
-  const tokenHash = createHash("sha256")
-    .update(token)
-    .digest("hex");
-
-  const [rows] = await db.execute(
-    `SELECT user_id
-     FROM sessions
-     WHERE token_hash = ?
-       AND expires_at > UTC_TIMESTAMP(3)
-     LIMIT 1`,
-    [tokenHash]
-  );
-
-  const sessions = rows as Array<{ user_id: number }>;
-
-  return sessions.length > 0 ? sessions[0].user_id : null;
+  return (await getSessionUser(request))?.id ?? null;
 }
 
 // GET: mengambil percakapan dengan user tertentu.

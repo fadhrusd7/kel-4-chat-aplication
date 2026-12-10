@@ -177,15 +177,13 @@ export async function deleteMessage(messageId: number): Promise<Message> {
   return mapMessage(result.data);
 }
 
-// Implement backup request to the server.
-export async function requestBackup(): Promise<{
-  status: "ok" | "error";
-  finishedAt?: string;
-}> {
-  // Call the backup API endpoint. It performs the dump and returns status.
-  const result = await apiFetch<{ status: "ok" | "error"; finishedAt?: string }>(
-    "/api/backup",
-    { method: "POST" }
-  );
-  return result;
+export type BackupResult = {
+  finishedAt: string;
+  messageCount: number;
+  savedAs: string;
+};
+
+/** Meminta backup chat milik user yang login. Melempar Error berisi alasan bila gagal. */
+export async function requestBackup(): Promise<BackupResult> {
+  return apiFetch<BackupResult>("/api/backup", { method: "POST" });
 }

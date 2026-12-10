@@ -7,7 +7,10 @@ import { deleteMessage as apiDeleteMessage, getMessages, getServerHealth, getUse
 import { formatBackupTime, formatDateLabel, formatTime, getSyncedNow, setSyncedServerTime } from "@/lib/time";
 import type { Message, User } from "@/lib/types";
 
-type BackupState = { kind: "idle" | "working" | "ok" | "error"; finishedAt?: string };
+type BackupState =
+  | { kind: "idle" | "working" }
+  | { kind: "ok"; finishedAt: string; messageCount: number }
+  | { kind: "error"; message: string };
 
 function messageActivityTime(message: Message) {
   return message.deletedAt ?? message.createdAt;
@@ -307,21 +310,17 @@ export default function ChatApp() {
     }
   }
 
-    async function handleBackup() {
+  async function handleBackup() {
     setBackup({ kind: "working" });
 
     try {
-        const result = await requestBackup();
-        setBackup(
-        result.status === "ok" && result.finishedAt
-            ? { kind: "ok", finishedAt: result.finishedAt }
-            : { kind: "error" }
-        );
+      const { finishedAt, messageCount } = await requestBackup();
+      setBackup({ kind: "ok", finishedAt, messageCount });
     } catch (error) {
-        console.error("Backup error:", error);
-        setBackup({ kind: "error" });
+      const message = error instanceof Error ? error.message : "Backup gagal.";
+      setBackup({ kind: "error", message });
     }
-    }
+  }
 
   async function handleLogout() {
     await signOut();
@@ -349,10 +348,10 @@ export default function ChatApp() {
     });
   const backupLabel = backup.kind === "working"
     ? "Memproses…"
-    : backup.kind === "ok" && backup.finishedAt
-      ? `Berhasil · ${formatBackupTime(backup.finishedAt)} WIB`
+    : backup.kind === "ok"
+      ? `Berhasil · ${formatBackupTime(backup.finishedAt)} WIB · ${backup.messageCount} pesan`
       : backup.kind === "error"
-        ? "Gagal"
+        ? `Gagal · ${backup.message}`
         : "Belum diminta";
 
   if (!ready || !user) {

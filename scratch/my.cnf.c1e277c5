@@ -1,6 +1,0 @@
-[client]
-host=10.86.24.229
-port=3306
-user=chat
-password=fadhil123
-protocol=TCP

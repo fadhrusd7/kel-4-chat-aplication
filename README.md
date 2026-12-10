@@ -1,70 +1,136 @@
 # Obrolan: Aplikasi Chat Terdistribusi (Kelompok 4)
 
-Tugas Sistem Terdistribusi. Aplikasi chat web: tiap user menjalankan application server (Next.js) sendiri di laptopnya, semuanya memakai satu cloud database bersama, dan ada backup ke PC terpisah. Waktu pesan mengikuti jam server database, bukan jam laptop.
+Tugas Sistem Terdistribusi. Aplikasi chat web dengan tiga aktor:
+
+1. **Server database**: satu database bersama, tempat semua akun dan pesan disimpan, sekaligus acuan waktu.
+2. **Server backup**: PC terpisah yang menyimpan cadangan chat. Backup bersifat **per user**: kalau Salsa meminta backup, yang disimpan hanya percakapan Salsa.
+3. **Pengguna (yang chattingan)**: tiap orang menjalankan server aplikasi Next.js di laptopnya sendiri dan membukanya di browser.
 
 ## Arsitektur
 
 ```
-Browser  ->  Next.js di laptop (app/api/*)  ->  Cloud database (TiDB)
-                      |
-                      +-- Minta backup --> mysqldump --> backup-receiver di PC backup
+ Laptop pengguna (Salsa)                 Server database
+ ┌──────────────────────────┐            ┌──────────────────┐
+ │ Browser ──► Next.js      │──SQL/TLS──►│ TiDB Cloud /     │
+ │            (app/api/*)   │            │ MariaDB LAN      │
+ └──────────┬───────────────┘            └──────────────────┘
+            │ "Minta backup": hanya chat Salsa (JSON, HTTP + token)
+            ▼
+ PC backup: backup-receiver ──► D:\Backup-Chat\7-salsa\backup_....json
 ```
 
-| Bagian | Peran | Lokasi |
+Laptop pengguna lain bentuknya sama dan memakai database serta PC backup yang sama.
+
+## Peran dan konfigurasi
+
+Semua laptop memakai **satu file `.env.local`** dengan format yang sama ([.env.example](.env.example)). File itu dibagi per section. Di setiap section, aktifkan (hapus `#`) **satu pilihan** sesuai peran laptopmu. Satu laptop boleh memegang lebih dari satu peran.
+
+| Peran laptop | Yang dijalankan | Section yang diaktifkan |
 |---|---|---|
-| Client dan application server | Web chat, route `/api/*`, sinkronisasi waktu | Laptop tiap user |
-| Cloud database | Menyimpan `users`, `sessions`, `messages`; acuan waktu | TiDB Cloud |
-| Backup storage | Menerima file hasil dump | PC backup (`backup-receiver/`) |
+| Pengguna saja | `npm run dev` | 1B (atau 1C untuk TiDB) + 2A |
+| Pengguna + server database | `npm run dev` + MariaDB | **1A** + 2A |
+| Pengguna + PC backup | `npm run dev` + `node backup-receiver/server.mjs` | 1B + **2B** + **section 3** |
 
-## Menjalankan aplikasi
+`BACKUP_TOKEN` selalu aktif dan harus sama persis di semua laptop.
 
-Butuh Node.js (LTS).
+Urutan menyiapkan: server database dulu, lalu server backup, lalu laptop pengguna. Setelah itu jalankan `npm run cek` di laptop pengguna.
+
+Perintah firewall, IP, dan izin admin untuk Windows dan Linux ada di **[SETUP.md](SETUP.md)**.
+
+### 1. Server database
+
+**Pilihan A: TiDB Cloud (utama)**
+
+1. Buat cluster, lalu jalankan [database/schema.sql](database/schema.sql) di SQL Editor TiDB.
+2. Batasi IP Access List ke IP jaringan demo. Jangan buka untuk semua IP.
+3. Bagikan nilai `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME` dari halaman *Connect* ke anggota kelompok lewat jalur pribadi, jangan lewat GitHub.
+
+**Pilihan B: MariaDB/MySQL di satu laptop, satu Wi-Fi**
+
+1. Jalankan skema: `mariadb -u root -p < database/schema.sql`
+2. Buat user khusus aplikasi: edit awalan IP dan password di [database/lan-user.sql](database/lan-user.sql), lalu `mariadb -u root -p < database/lan-user.sql`
+3. Di konfigurasi MariaDB (`my.ini` atau `my.cnf`), set `bind-address=0.0.0.0`, lalu restart MariaDB.
+4. Izinkan port 3306 di firewall untuk jaringan **Private** saja.
+5. Laptop ini mengaktifkan section **1A**. Laptop lain mengaktifkan **1B** dan mengisi `DB_HOST` dengan IP laptop ini.
+
+### 2. Server backup (PC backup)
+
+Di `.env.local`, aktifkan section **2B** dan **section 3** (port dan folder penyimpanan), lalu jalankan:
+
+```bash
+node backup-receiver/server.mjs
+```
+
+- Server backup membaca `BACKUP_TOKEN`, `BACKUP_RECEIVER_PORT`, dan `BACKUP_STORAGE_PATH` dari `.env.local` yang sama.
+- Hanya butuh Node.js 22 atau lebih baru.
+- Izinkan port `BACKUP_RECEIVER_PORT` (default 4000) di firewall untuk jaringan Private.
+- Cek dari laptop lain: buka `http://IP-PC-BACKUP:4000/health`, hasilnya harus `{"success":true}`.
+- Setiap backup yang masuk tercatat di terminal, misalnya `Tersimpan: 7-salsa/backup_....json`.
+
+### 3. Laptop pengguna
 
 ```bash
 npm install
-cp .env.example .env.local   # lalu isi nilainya
+cp .env.example .env.local   # aktifkan section sesuai peran, isi IP/password/token
+npm run cek                  # semua harus ✔
 npm run dev
 ```
 
-Buka http://localhost:3000. Cek koneksi database di http://localhost:3000/api/health (harus `"success": true`).
+Buka http://localhost:3000. Cek koneksi database di http://localhost:3000/api/health (harus `"success": true`). Setiap kali `.env.local` diubah, jalankan ulang `npm run dev`.
 
-Setiap kali `.env.local` diubah, jalankan ulang `npm run dev`.
+## Backup per user
 
-### Database
+Saat tombol **Minta backup** ditekan:
 
-- **Cloud (dipakai kelompok):** minta `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` ke pengelola database dan isi di `.env.local`.
-- **Lokal (untuk mencoba):** buat database `chat` dan user `chat` di MySQL atau MariaDB, lalu jalankan skema:
-  ```bash
-  mariadb -u chat -p < database/schema.sql
-  ```
-  Isi `.env.local` dengan `DB_HOST=localhost`, `DB_PORT=3306`, dan user serta password yang dibuat.
+1. Server aplikasi memeriksa sesi login untuk tahu siapa yang meminta.
+2. Server mengambil dari database **hanya** pesan yang dikirim atau diterima user itu. Pesan yang sudah dihapus tidak ikut.
+3. Hasilnya dikirim sebagai JSON ke PC backup lewat HTTP dengan token. Tidak ada salinan yang tertinggal di laptop pengguna.
+4. PC backup menyimpannya di folder milik user itu (`<id>-<username>/`). Backup lama tidak pernah tertimpa.
+5. Sidebar menampilkan hasilnya, misalnya `Berhasil · 10 Des, 14:03 WIB · 42 pesan`, atau alasan kalau gagal.
 
-## Backup
+Yang **tidak** ikut dibackup: data user lain, email, password, dan sesi login.
 
-1. Di PC backup: `cd backup-receiver`, siapkan `.env` berisi `BACKUP_TOKEN`, `BACKUP_RECEIVER_PORT`, dan `BACKUP_STORAGE_PATH`, lalu `node server.js` (butuh `npm install` di root agar `dotenv` terpasang).
-2. Di laptop user: isi `BACKUP_RECEIVER_URL` (misalnya `http://IP-PC:4000/upload`) dan `BACKUP_TOKEN` yang sama di `.env.local`.
-3. Perintah dump database harus tersedia di komputer yang menjalankan Next.js. Aplikasi memakai `mariadb-dump` di Linux dan `mysqldump` di Windows; jika nama atau lokasinya berbeda, atur `MYSQLDUMP_BIN` ke executable yang tersedia.
-4. Tekan "Minta backup" di aplikasi. Status berhasil atau gagal tampil di sidebar.
+Contoh isi file:
 
-Pemulihan (restore) dilakukan manual dari file backup: `mysql -h HOST -u USER -p chat < backup_xxx.sql`.
+```json
+{
+  "format": "obrolan-chat-backup/v1",
+  "createdAt": "2026-12-10T07:03:12.345Z",
+  "owner": { "id": 7, "username": "salsa" },
+  "messageCount": 2,
+  "conversations": [
+    {
+      "with": "budi",
+      "messages": [
+        { "id": 31, "from": "salsa", "body": "halo", "sentAt": "2026-12-10T06:58:01.120Z" },
+        { "id": 32, "from": "budi", "body": "hai", "sentAt": "2026-12-10T06:58:09.442Z" }
+      ]
+    }
+  ]
+}
+```
+
+`createdAt` dan `sentAt` memakai jam server database (UTC), bukan jam laptop.
 
 ## Sinkronisasi waktu (algoritma Cristian)
 
-- Waktu pesan dibuat oleh database saat pesan disimpan (`created_at`), jadi urutan chat sama untuk semua user walau jam laptop berbeda.
+- Waktu pesan dibuat oleh database saat pesan disimpan (`created_at`), jadi urutan chat sama untuk semua user walaupun jam laptop berbeda.
 - Jam "Jam server" di header memakai `getSyncedNow()` di `lib/time.ts`. Aplikasi memanggil `/api/health` tiap 30 detik, mencatat waktu database dan lama pulang-pergi, lalu menghitung offset: `waktu server ≈ Ts + RTT/2`.
 - Penyimpanan dalam UTC, tampilan dalam WIB.
 
-Demo: matikan sinkronisasi otomatis jam laptop, majukan jam beberapa menit, muat ulang halaman. Jam server di header tetap benar, dan jam pesan sama di semua laptop.
+Demo: matikan sinkronisasi otomatis jam laptop, majukan jam beberapa menit, lalu muat ulang halaman. Jam server di header tetap benar, dan jam pesan sama di semua laptop.
 
 ## Struktur
 
 ```
-app/            halaman (login, register, chat) dan route API
-components/     AuthForm, ChatApp
-hooks/          useAuth
-lib/            api.ts (fetch ke /api/*), db.ts, time.ts (waktu dan Cristian)
-database/       schema.sql
-backup-receiver/ penerima file backup untuk PC backup
+app/              halaman (login, register, chat) dan route API
+components/       AuthForm, ChatApp
+hooks/            useAuth
+lib/              api.ts (fetch ke /api/*), db.ts, session.ts (cek login),
+                  backup.ts (susun & kirim backup per user), time.ts (Cristian)
+database/         schema.sql, lan-user.sql, migrations/
+backup-receiver/  server backup untuk PC backup
+scripts/          check-setup.mjs (npm run cek)
 ```
 
 Panduan tampilan ada di `DESIGN.md`, kebutuhan produk di `PRD.md`.

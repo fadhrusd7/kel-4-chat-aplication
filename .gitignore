@@ -32,6 +32,12 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# data hasil backup dan file sementara (bisa berisi data user / password)
+/backup-receiver/backups/
+/scratch/*
+!/scratch/tahap2-test.js
 
 # vercel
 .vercel
