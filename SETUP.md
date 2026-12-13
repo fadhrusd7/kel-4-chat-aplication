@@ -144,6 +144,45 @@ Wi-Fi kampus atau kafe sering memblokir koneksi antar-laptop (*client isolation*
 - **TiDB Cloud** memakai kuota HP. IP publik operator seluler juga sering berganti, jadi *IP Access List* TiDB perlu diperbarui saat demo. Cek IP publik di https://ifconfig.me dari laptop yang tersambung ke hotspot.
 - **Batas perangkat:** iPhone hanya menampung sekitar 5 perangkat. Android biasanya 8–10 perangkat. Pastikan cukup untuk semua laptop.
 
+## Jarak jauh: pakai Tailscale
+
+Kalau anggota kelompok sedang di rumah masing-masing, **Tailscale** (gratis) membuat semua laptop seolah berada di satu jaringan lewat internet. Kode tidak perlu diubah. Yang berubah hanya IP di `.env.local`: setiap laptop mendapat IP Tailscale `100.x.x.x` yang **tetap**, tidak berubah seperti IP hotspot.
+
+**1. Pasang dan login (semua laptop)**
+
+- Windows: unduh installer dari https://tailscale.com/download, pasang, lalu login.
+- Linux (Arch):
+  ```bash
+  sudo pacman -S tailscale
+  sudo systemctl enable --now tailscaled
+  sudo tailscale up            # buka link yang muncul untuk login
+  ```
+
+Semua laptop harus masuk ke **tailnet yang sama**. Satu orang membuat akun, lalu mengundang anggota lain lewat https://login.tailscale.com/admin/users (*Invite users*). Paket gratis membatasi jumlah user. Kalau batasnya tidak cukup, pemilik tailnet bisa membagikan laptop tertentu lewat *Share* di halaman *Machines*.
+
+**2. Catat IP Tailscale**
+
+Lihat di aplikasi Tailscale, atau jalankan `tailscale ip -4`. Catat IP **laptop server database** dan **PC backup**, lalu isi di `.env.local` semua laptop (pilihan 1B dan 2A), sama seperti IP hotspot.
+
+**3. Firewall (laptop server database dan PC backup saja)**
+
+```bash
+# Linux (ufw): izinkan semua koneksi dari jaringan Tailscale
+sudo ufw allow in on tailscale0
+```
+
+```powershell
+# Windows (PowerShell, Run as Administrator): izinkan hanya dari alamat Tailscale
+New-NetFirewallRule -DisplayName "Obrolan backup (Tailscale)" -Direction Inbound -Protocol TCP -LocalPort 4000 -RemoteAddress 100.64.0.0/10 -Action Allow
+New-NetFirewallRule -DisplayName "Obrolan database (Tailscale)" -Direction Inbound -Protocol TCP -LocalPort 3306 -RemoteAddress 100.64.0.0/10 -Action Allow
+```
+
+**4. Cek koneksi**
+
+Cek antar-laptop dengan `tailscale ping <IP teman>`, lalu jalankan `npm run cek` di setiap laptop sampai semua ✔.
+
+[database/lan-user.sql](database/lan-user.sql) sudah mengizinkan rentang `100.x.x.x`.
+
 ## Masalah jaringan lain
 
 - **IP berubah tiap ganti jaringan.** Setelah pindah Wi-Fi atau hotspot, laptop database dan PC backup mengecek IP baru, lalu semua laptop pengguna memperbarui `DB_HOST` dan `BACKUP_RECEIVER_URL`.

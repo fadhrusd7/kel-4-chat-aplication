@@ -1,0 +1,108 @@
+{
+  "format": "obrolan-chat-backup/v1",
+  "createdAt": "2026-12-13T09:12:38.291Z",
+  "owner": {
+    "id": 1,
+    "username": "fadhil"
+  },
+  "messageCount": 12,
+  "conversations": [
+    {
+      "with": "andi",
+      "messages": [
+        {
+          "id": 1,
+          "from": "fadhil",
+          "body": "Halo Andi, ini pesan pertama dari Fadhil!",
+          "sentAt": "2026-11-24T11:07:47.872Z"
+        },
+        {
+          "id": 2,
+          "from": "andi",
+          "body": "Halo Fadhil! Pesanmu sudah saya terima.",
+          "sentAt": "2026-11-24T11:08:44.503Z"
+        }
+      ]
+    },
+    {
+      "with": "rusadi",
+      "messages": [
+        {
+          "id": 3,
+          "from": "rusadi",
+          "body": "halo",
+          "sentAt": "2026-11-24T11:24:08.299Z"
+        },
+        {
+          "id": 4,
+          "from": "rusadi",
+          "body": "halo",
+          "sentAt": "2026-11-24T11:24:09.877Z"
+        }
+      ]
+    },
+    {
+      "with": "rusa",
+      "messages": [
+        {
+          "id": 5,
+          "from": "rusa",
+          "body": "dhil",
+          "sentAt": "2026-11-26T09:15:04.951Z"
+        }
+      ]
+    },
+    {
+      "with": "jejestud",
+      "messages": [
+        {
+          "id": 8,
+          "from": "jejestud",
+          "body": "oi",
+          "sentAt": "2026-11-26T10:23:02.978Z"
+        },
+        {
+          "id": 36,
+          "from": "jejestud",
+          "body": "dil, db di laptopmu udah nyala belum?",
+          "sentAt": "2026-12-13T09:11:53.499Z"
+        },
+        {
+          "id": 37,
+          "from": "fadhil",
+          "body": "udah jel, MariaDB-nya jalan dari tadi. gas aja",
+          "sentAt": "2026-12-13T09:11:56.252Z"
+        },
+        {
+          "id": 38,
+          "from": "jejestud",
+          "body": "okee udah konek. berarti chatku langsung masuk ke db kamu ya",
+          "sentAt": "2026-12-13T09:11:59.496Z"
+        },
+        {
+          "id": 39,
+          "from": "fadhil",
+          "body": "iyap, jamnya juga ngikut server db jadi urutannya ga bakal ketuker",
+          "sentAt": "2026-12-13T09:12:02.250Z"
+        }
+      ]
+    },
+    {
+      "with": "syifa",
+      "messages": [
+        {
+          "id": 46,
+          "from": "syifa",
+          "body": "dil, server backup udah aku nyalain ya",
+          "sentAt": "2026-12-13T09:12:26.864Z"
+        },
+        {
+          "id": 47,
+          "from": "fadhil",
+          "body": "oke syif, aku coba minta backup sekarang",
+          "sentAt": "2026-12-13T09:12:29.608Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "format": "obrolan-chat-backup/v1",
+  "createdAt": "2026-12-13T09:12:33.754Z",
+  "owner": {
+    "id": 16,
+    "username": "nessa"
+  },
+  "messageCount": 4,
+  "conversations": [
+    {
+      "with": "faiha",
+      "messages": [
+        {
+          "id": 40,
+          "from": "nessa",
+          "body": "fai udah nyobain fitur backup belum?",
+          "sentAt": "2026-12-13T09:12:06.471Z"
+        },
+        {
+          "id": 41,
+          "from": "faiha",
+          "body": "belum nih nes, emang gimana caranya?",
+          "sentAt": "2026-12-13T09:12:09.213Z"
+        },
+        {
+          "id": 42,
+          "from": "nessa",
+          "body": "tinggal pencet minta backup. nanti yang disimpen cuma chat kita doang, punya orang lain ga ikut",
+          "sentAt": "2026-12-13T09:12:12.451Z"
+        },
+        {
+          "id": 43,
+          "from": "faiha",
+          "body": "wih aman dong privasinya wkwk",
+          "sentAt": "2026-12-13T09:12:15.190Z"
+        }
+      ]
+    }
+  ]
+}

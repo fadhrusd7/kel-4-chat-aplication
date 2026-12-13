@@ -12,7 +12,7 @@ const TIMEOUT_MS = 5_000;
 
 const DB_HINTS = {
   ECONNREFUSED: "Laptop database menolak koneksi: MariaDB belum jalan, atau bind-address masih 127.0.0.1.",
-  ETIMEDOUT: "Tidak ada jawaban: port diblokir firewall laptop database, IP berubah/salah, beda jaringan, atau Wi-Fi kampus memblokir antar-laptop (pakai hotspot HP).",
+  ETIMEDOUT: "Tidak ada jawaban: port diblokir firewall laptop database, IP berubah/salah, beda jaringan, atau Wi-Fi kampus memblokir antar-laptop (pakai hotspot HP/Tailscale).",
   EHOSTUNREACH: "IP tidak terjangkau: pastikan satu Wi-Fi dan IP laptop database belum berubah.",
   ENOTFOUND: "Nama host tidak dikenal: cek ejaan DB_HOST.",
   ER_ACCESS_DENIED_ERROR: "User/password salah, atau IP laptop ini tidak termasuk awalan IP di lan-user.sql.",
@@ -23,7 +23,7 @@ const DB_HINTS = {
 
 const BACKUP_HINTS = {
   ECONNREFUSED: "PC backup menolak koneksi: backup-receiver belum dijalankan, atau port-nya beda.",
-  ETIMEDOUT: "Tidak ada jawaban: port diblokir firewall PC backup, IP berubah/salah, atau beda jaringan (semua harus di hotspot yang sama).",
+  ETIMEDOUT: "Tidak ada jawaban: port diblokir firewall PC backup, IP berubah/salah, atau beda jaringan (semua harus di hotspot/Tailscale yang sama).",
   EHOSTUNREACH: "IP tidak terjangkau: pastikan satu Wi-Fi dan IP PC backup belum berubah.",
   ENOTFOUND: "Nama host tidak dikenal: cek ejaan BACKUP_RECEIVER_URL.",
 };
