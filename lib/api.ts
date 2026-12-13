@@ -156,6 +156,28 @@ export async function getMessages(
   return result.messages.map(mapMessage);
 }
 
+/** Batas pesan per permintaan, sama dengan LIMIT di GET /api/messages. */
+const MESSAGE_PAGE_SIZE = 100;
+/** Pengaman agar tidak berputar tanpa akhir (100 halaman = 10.000 pesan). */
+const MAX_MESSAGE_PAGES = 100;
+
+/**
+ * Mengambil seluruh percakapan dengan satu user, 100 pesan per permintaan,
+ * supaya pesan terbaru langsung tampil walau percakapannya panjang.
+ */
+export async function getAllMessages(withUserId: number): Promise<Message[]> {
+  const all: Message[] = [];
+
+  for (let page = 0; page < MAX_MESSAGE_PAGES; page++) {
+    const lastId = all.length > 0 ? all[all.length - 1].id : 0;
+    const batch = await getMessages(withUserId, lastId);
+    all.push(...batch);
+    if (batch.length < MESSAGE_PAGE_SIZE) break;
+  }
+
+  return all;
+}
+
 export async function sendMessage(
   receiverId: number,
   body: string
@@ -186,4 +208,15 @@ export type BackupResult = {
 /** Meminta backup chat milik user yang login. Melempar Error berisi alasan bila gagal. */
 export async function requestBackup(): Promise<BackupResult> {
   return apiFetch<BackupResult>("/api/backup", { method: "POST" });
+}
+
+export type RestoreResult = {
+  backupCreatedAt: string;
+  restoredCount: number;
+  skippedCount: number;
+};
+
+/** Memulihkan chat user yang login dari backup terbarunya. Melempar Error berisi alasan bila gagal. */
+export async function requestRestore(): Promise<RestoreResult> {
+  return apiFetch<RestoreResult>("/api/restore", { method: "POST" });
 }

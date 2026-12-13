@@ -1,6 +1,10 @@
 // Server backup: menerima backup chat dari server aplikasi (Next.js)
 // dan menyimpannya per user di <BACKUP_STORAGE_PATH>/<id-username>/<file>.json
 //
+//   POST /upload  simpan backup baru (header X-Backup-Owner + X-Backup-Filename)
+//   GET  /latest  ambil backup terbaru milik X-Backup-Owner (untuk pemulihan)
+//   GET  /health  cek server hidup
+//
 // Jalankan di PC backup:  node backup-receiver/server.mjs
 // Konfigurasi dibaca dari .env.local di folder proyek (section 2 dan 3 di .env.example).
 
@@ -69,11 +73,9 @@ function limitSize(maxBytes) {
 async function handleUpload(req) {
   if (!isAuthorized(req)) throw new HttpError(401, "Token salah");
 
-  const owner = String(req.headers["x-backup-owner"] || "");
+  const owner = readOwner(req);
   const fileName = String(req.headers["x-backup-filename"] || "");
-  if (!OWNER_PATTERN.test(owner) || !FILENAME_PATTERN.test(fileName)) {
-    throw new HttpError(400, "Header X-Backup-Owner atau X-Backup-Filename tidak valid");
-  }
+  if (!FILENAME_PATTERN.test(fileName)) throw new HttpError(400, "Header X-Backup-Filename tidak valid");
 
   const ownerDir = path.join(STORAGE_PATH, owner);
   const target = path.join(ownerDir, fileName);
@@ -95,6 +97,36 @@ async function handleUpload(req) {
   return savedAs;
 }
 
+function readOwner(req) {
+  const owner = String(req.headers["x-backup-owner"] || "");
+  if (!OWNER_PATTERN.test(owner)) throw new HttpError(400, "Header X-Backup-Owner tidak valid");
+  return owner;
+}
+
+/** Mengirim file backup terbaru milik satu user (nama file berisi waktu ISO, jadi urut abjad = urut waktu). */
+async function handleLatest(req, res) {
+  if (!isAuthorized(req)) throw new HttpError(401, "Token salah");
+
+  const owner = readOwner(req);
+  const ownerDir = path.join(STORAGE_PATH, owner);
+  const files = await fs.promises.readdir(ownerDir).catch(() => []);
+  const latest = files
+    .filter((name) => name.startsWith("backup_") && FILENAME_PATTERN.test(name))
+    .sort()
+    .at(-1);
+  if (!latest) throw new HttpError(404, "Belum ada backup untuk user ini");
+
+  const source = path.join(ownerDir, latest);
+  const { size } = await fs.promises.stat(source);
+  res.writeHead(200, {
+    "Content-Type": "application/json",
+    "Content-Length": size,
+    "X-Backup-File": `${owner}/${latest}`,
+  });
+  await pipeline(fs.createReadStream(source), res);
+  console.log(`[${new Date().toISOString()}] Dikirim untuk pemulihan: ${owner}/${latest}`);
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url === "/health") {
@@ -104,11 +136,15 @@ const server = http.createServer(async (req, res) => {
       const savedAs = await handleUpload(req);
       return sendJson(res, 200, { success: true, savedAs });
     }
+    if (req.method === "GET" && req.url === "/latest") {
+      return await handleLatest(req, res);
+    }
     throw new HttpError(404, "Not found");
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 500;
-    if (status === 500) console.error("Upload error:", error);
-    sendJson(res, status, { success: false, message: status === 500 ? "Gagal menyimpan backup" : error.message });
+    if (status === 500) console.error(`${req.method} ${req.url} error:`, error);
+    if (res.headersSent) return res.destroy();
+    sendJson(res, status, { success: false, message: status === 500 ? "Terjadi kesalahan di server backup" : error.message });
   }
 });
 

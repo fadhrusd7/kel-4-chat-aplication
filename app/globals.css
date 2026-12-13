@@ -236,6 +236,8 @@ button {
   height: 100dvh;
   min-height: 560px;
   grid-template-columns: 320px minmax(0, 1fr);
+  /* Baris setinggi layar: isi panjang di-scroll di dalam .message-area / .user-list, bukan memanjangkan halaman. */
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
 }
 
@@ -311,6 +313,11 @@ button {
 .sidebar-actions .button {
   padding: 0 8px;
   white-space: nowrap;
+}
+
+/* Baris 1: Minta backup + Pulihkan, baris 2: Keluar selebar sidebar. */
+.sidebar-actions .button-logout {
+  grid-column: 1 / -1;
 }
 
 .search-wrap {

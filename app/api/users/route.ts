@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextRequest, NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
@@ -29,6 +30,8 @@ export async function GET(request: NextRequest) {
       users: userRows,
     });
   } catch (error) {
+    // Sinyal internal Next.js (mis. saat build) harus diteruskan, bukan dianggap error.
+    unstable_rethrow(error);
     console.error("Users API error:", error);
 
     return NextResponse.json(

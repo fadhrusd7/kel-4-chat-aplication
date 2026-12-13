@@ -1,16 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { deleteMessage as apiDeleteMessage, getMessages, getServerHealth, getUsers, requestBackup, sendMessage } from "@/lib/api";
+import { deleteMessage as apiDeleteMessage, getAllMessages, getMessages, getServerHealth, getUsers, requestBackup, requestRestore, sendMessage } from "@/lib/api";
 import { formatBackupTime, formatDateLabel, formatTime, getSyncedNow, setSyncedServerTime } from "@/lib/time";
 import type { Message, User } from "@/lib/types";
 
+/** Status tombol "Minta backup" dan "Pulihkan" (tampil di footer sidebar). */
 type BackupState =
-  | { kind: "idle" | "working" }
-  | { kind: "ok"; finishedAt: string; messageCount: number }
-  | { kind: "error"; message: string };
+  | { kind: "idle" }
+  | { kind: "working"; action: "backup" | "restore" }
+  | { kind: "done"; text: string }
+  | { kind: "error"; text: string };
+
+/** Mengambil daftar user lain beserta seluruh percakapan dengan masing-masing. */
+async function loadAllConversations() {
+  const otherUsers = await getUsers();
+  const threads = await Promise.all(otherUsers.map(async (other) => [other.id, await getAllMessages(other.id)] as const));
+  return { otherUsers, conversations: Object.fromEntries(threads) as Record<number, Message[]> };
+}
 
 function messageActivityTime(message: Message) {
   return message.deletedAt ?? message.createdAt;
@@ -72,6 +81,8 @@ export default function ChatApp() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const messageCountRef = useRef(0);
+  /** true sejak percakapan dibuka sampai pesannya tergambar dan sudah di-scroll ke bawah. */
+  const jumpToLatestRef = useRef(false);
   const localMessageIdRef = useRef(0);
   const conversationsRef = useRef(conversations);
 
@@ -86,11 +97,10 @@ export default function ChatApp() {
   useEffect(() => {
     if (!ready || !user) return;
     let active = true;
-    getUsers().then(async (otherUsers) => {
-      const initial = await Promise.all(otherUsers.map(async (other) => [other.id, await getMessages(other.id)] as const));
+    loadAllConversations().then(({ otherUsers, conversations: initial }) => {
       if (!active) return;
       setUsers(otherUsers);
-      setConversations(Object.fromEntries(initial));
+      setConversations(initial);
       setLoadingUsers(false);
     }).catch(() => setLoadingUsers(false));
     return () => { active = false; };
@@ -133,16 +143,26 @@ export default function ChatApp() {
     if (!selected) return;
     let active = true;
     atBottomRef.current = true;
-    getMessages(selected.id).then((result) => {
+    jumpToLatestRef.current = true;
+    getAllMessages(selected.id).then((result) => {
       if (!active) return;
       const merged = mergeMessages([], result);
       setMessages(merged);
       setConversations((current) => ({ ...current, [selected.id]: merged }));
       setLoadingMessages(false);
-      requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }));
     }).catch(() => setLoadingMessages(false));
     return () => { active = false; };
   }, [selected]);
+
+  // Saat percakapan dibuka: langsung ke pesan terbaru. Layout effect berjalan setelah pesan
+  // masuk ke DOM dan sebelum digambar, jadi scrollHeight sudah benar dan tidak ada kedipan.
+  useLayoutEffect(() => {
+    const area = scrollRef.current;
+    if (!jumpToLatestRef.current || loadingMessages || !area) return;
+    area.scrollTo({ top: area.scrollHeight, behavior: "instant" });
+    atBottomRef.current = true;
+    jumpToLatestRef.current = false;
+  }, [messages, loadingMessages]);
 
   useEffect(() => {
     if (!selected) return;
@@ -311,14 +331,38 @@ export default function ChatApp() {
   }
 
   async function handleBackup() {
-    setBackup({ kind: "working" });
+    setBackup({ kind: "working", action: "backup" });
 
     try {
       const { finishedAt, messageCount } = await requestBackup();
-      setBackup({ kind: "ok", finishedAt, messageCount });
+      setBackup({ kind: "done", text: `Berhasil · ${formatBackupTime(finishedAt)} WIB · ${messageCount} pesan` });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Backup gagal.";
-      setBackup({ kind: "error", message });
+      setBackup({ kind: "error", text: error instanceof Error ? error.message : "Backup gagal." });
+    }
+  }
+
+  async function handleRestore() {
+    const confirmed = window.confirm(
+      "Pulihkan chat dari backup terakhir?\nPesan yang hilang dan pesanmu yang terhapus akan muncul lagi."
+    );
+    if (!confirmed) return;
+    setBackup({ kind: "working", action: "restore" });
+
+    try {
+      const { backupCreatedAt, restoredCount, skippedCount } = await requestRestore();
+      // Pesan yang dipulihkan punya waktu kirim lama, jadi polling tidak menangkapnya: muat ulang semua.
+      const { otherUsers, conversations: fresh } = await loadAllConversations();
+      setUsers(otherUsers);
+      setConversations(fresh);
+      if (selected) setMessages(fresh[selected.id] ?? []);
+
+      const skipped = skippedCount > 0 ? ` · ${skippedCount} dilewati` : "";
+      setBackup({
+        kind: "done",
+        text: `Dipulihkan · ${restoredCount} pesan dari backup ${formatBackupTime(backupCreatedAt)} WIB${skipped}`,
+      });
+    } catch (error) {
+      setBackup({ kind: "error", text: error instanceof Error ? error.message : "Pemulihan gagal." });
     }
   }
 
@@ -347,11 +391,11 @@ export default function ChatApp() {
       return byTime || first.username.localeCompare(second.username);
     });
   const backupLabel = backup.kind === "working"
-    ? "Memproses…"
-    : backup.kind === "ok"
-      ? `Berhasil · ${formatBackupTime(backup.finishedAt)} WIB · ${backup.messageCount} pesan`
+    ? (backup.action === "backup" ? "Mencadangkan…" : "Memulihkan…")
+    : backup.kind === "done"
+      ? backup.text
       : backup.kind === "error"
-        ? `Gagal · ${backup.message}`
+        ? `Gagal · ${backup.text}`
         : "Belum diminta";
 
   if (!ready || !user) {
@@ -372,7 +416,8 @@ export default function ChatApp() {
           </div>
           <div className="sidebar-actions">
             <button className="button" type="button" onClick={() => void handleBackup()} disabled={backup.kind === "working"}>Minta backup</button>
-            <button className="button" type="button" onClick={() => void handleLogout()}>Keluar</button>
+            <button className="button" type="button" onClick={() => void handleRestore()} disabled={backup.kind === "working"}>Pulihkan</button>
+            <button className="button button-logout" type="button" onClick={() => void handleLogout()}>Keluar</button>
           </div>
         </div>
 

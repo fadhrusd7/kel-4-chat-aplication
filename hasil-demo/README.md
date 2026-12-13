@@ -38,8 +38,14 @@ Semua peran dijalankan di **satu laptop (Linux)** sebagai proses terpisah. Prose
 | 11-terminal-db-pesan-kelompok.png | Tabel messages: semua pesan hari ini, dengan waktu dari server database |
 | 12-terminal-db-users.png | Tabel users: password tersimpan sebagai hash bcrypt |
 | 13-terminal-db-isi-backup-nessa.png | Chat milik nessa langsung dari database, sama dengan file backup |
+| 14-fadhil-hapus-pesan.png | fadhil menghapus pesannya ke syifa: "Pesan ini telah dihapus." |
+| 15-fadhil-pulihkan-berhasil.png | fadhil menekan "Pulihkan": pesan kembali, "Dipulihkan · 1 pesan dari backup 13 Des, 16:12 WIB" |
+| 16-terminal-server-backup-pemulihan.png | Log server backup: mengirim backup terbaru fadhil untuk pemulihan |
+| 17-terminal-db-hapus-dan-pulihkan.png | Pesan id 47 di database: sebelum dihapus, setelah dihapus, dan setelah dipulihkan |
 
-Screenshot 01 dan 07–13 adalah output terminal asli yang ditampilkan ulang sebagai gambar. Query database (10–13) dijalankan dengan klien `mariadb`.
+Screenshot 01 dan 07–13 adalah output terminal asli yang ditampilkan ulang sebagai gambar. Query database (10–13, 17) dijalankan dengan klien `mariadb`.
+
+Screenshot 02–06 diambil sebelum tombol "Pulihkan" ada. Screenshot 14–17 (fitur pemulihan) diambil pukul 22:46 WIB memakai backup fadhil yang sama (16:12 WIB). Pesan yang dihapus sudah dipulihkan, jadi isi database kembali seperti semula.
 
 ## Belum tercakup
 

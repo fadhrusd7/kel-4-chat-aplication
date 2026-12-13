@@ -65,7 +65,7 @@ node backup-receiver/server.mjs
 - Hanya butuh Node.js 22 atau lebih baru.
 - Izinkan port `BACKUP_RECEIVER_PORT` (default 4000) di firewall untuk jaringan Private.
 - Cek dari laptop lain: buka `http://IP-PC-BACKUP:4000/health`, hasilnya harus `{"success":true}`.
-- Setiap backup yang masuk tercatat di terminal, misalnya `Tersimpan: 7-salsa/backup_....json`.
+- Setiap backup yang masuk tercatat di terminal, misalnya `Tersimpan: 7-salsa/backup_....json`. Saat ada yang menekan Pulihkan, tercatat `Dikirim untuk pemulihan: ...`.
 
 ### 3. Laptop pengguna
 
@@ -112,6 +112,23 @@ Contoh isi file:
 
 `createdAt` dan `sentAt` memakai jam server database (UTC), bukan jam laptop.
 
+## Pemulihan pesan
+
+Tombol **Pulihkan** mengambil backup **terbaru** milik user yang login dari PC backup, lalu mengembalikannya ke database:
+
+| Keadaan pesan di database | Hasil |
+| --- | --- |
+| Hilang (misal database rusak atau dikosongkan) | Dimasukkan lagi dengan waktu kirim aslinya |
+| Dihapus oleh user ini sendiri | Dimunculkan lagi |
+| Dihapus oleh lawan chat | Tetap terhapus (keputusan lawan chat dihargai) |
+| Masih ada | Tidak diubah |
+
+- Pesan dicocokkan lewat id dan isinya (pengirim, penerima, isi, waktu kirim). Jadi restore aman ditekan berkali-kali tanpa menggandakan pesan. Kalau id lamanya sudah dipakai pesan lain, pesan lama masuk dengan id baru.
+- PC backup hanya mengirim isi folder user itu (`GET /latest` dengan token), dan server aplikasi menolak file yang `owner.id`-nya bukan user yang login.
+- Semua perubahan dijalankan dalam satu transaksi: kalau satu gagal, tidak ada yang berubah.
+- Sidebar menampilkan misalnya `Dipulihkan · 3 pesan dari backup 10 Des, 14:03 WIB · 1 dilewati`.
+- Tampilan user yang memulihkan langsung diperbarui. Lawan chat perlu memuat ulang halaman untuk melihat pesan yang dipulihkan, karena waktu kirimnya lama sehingga tidak tertangkap polling.
+
 ## Sinkronisasi waktu (algoritma Cristian)
 
 - Waktu pesan dibuat oleh database saat pesan disimpan (`created_at`), jadi urutan chat sama untuk semua user walaupun jam laptop berbeda.
@@ -127,7 +144,8 @@ app/              halaman (login, register, chat) dan route API
 components/       AuthForm, ChatApp
 hooks/            useAuth
 lib/              api.ts (fetch ke /api/*), db.ts, session.ts (cek login),
-                  backup.ts (susun & kirim backup per user), time.ts (Cristian)
+                  backup.ts (susun, kirim & ambil backup per user),
+                  restore.ts (pemulihan dari backup), time.ts (Cristian)
 database/         schema.sql, lan-user.sql, migrations/
 backup-receiver/  server backup untuk PC backup
 scripts/          check-setup.mjs (npm run cek)

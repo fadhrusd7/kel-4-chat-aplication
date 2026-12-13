@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 
@@ -25,6 +26,8 @@ export async function GET() {
       node_after_ms: nodeTimeAfterQuery,
     });
   } catch (error) {
+    // Sinyal internal Next.js (mis. saat build) harus diteruskan, bukan dianggap error.
+    unstable_rethrow(error);
     console.error("Database error:", error);
 
     return NextResponse.json(

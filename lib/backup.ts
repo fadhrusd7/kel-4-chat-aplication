@@ -2,7 +2,7 @@ import db from "@/lib/db";
 import type { SessionUser } from "@/lib/session";
 
 const BACKUP_FORMAT = "obrolan-chat-backup/v1";
-const UPLOAD_TIMEOUT_MS = 30_000;
+const RECEIVER_TIMEOUT_MS = 30_000;
 
 type BackupMessage = {
   id: number;
@@ -90,38 +90,48 @@ function groupByPartner(owner: SessionUser, rows: MessageRow[]): Conversation[] 
   return [...conversations.values()];
 }
 
-/**
- * Mengirim backup ke server backup (backup-receiver) di PC lain.
- * Mengembalikan lokasi file di PC backup, misalnya "7-salsa/backup_....json".
- */
-export async function uploadBackup(backup: UserBackup): Promise<string> {
-  const receiverUrl = process.env.BACKUP_RECEIVER_URL;
+/** Alamat dan token server backup dari .env.local. */
+function receiverConfig() {
+  const uploadUrl = process.env.BACKUP_RECEIVER_URL;
   const token = process.env.BACKUP_TOKEN;
 
-  if (!receiverUrl || !token) {
+  if (!uploadUrl || !token) {
     throw new BackupError(
       "Server backup belum diatur (BACKUP_RECEIVER_URL dan BACKUP_TOKEN di .env.local).",
       503
     );
   }
 
-  let response: Response;
+  return { uploadUrl, token };
+}
+
+/** fetch ke server backup; gagal jaringan diubah menjadi BackupError 502. */
+async function callReceiver(url: string | URL, init: RequestInit): Promise<Response> {
   try {
-    response = await fetch(receiverUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        "X-Backup-Owner": ownerFolder(backup.owner),
-        "X-Backup-Filename": backupFileName(backup.createdAt),
-      },
-      body: JSON.stringify(backup, null, 2),
-      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-    });
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(RECEIVER_TIMEOUT_MS) });
   } catch (error) {
-    console.error("Backup upload error:", error);
+    console.error("Backup receiver error:", error);
     throw new BackupError("Server backup tidak bisa dihubungi.", 502);
   }
+}
+
+/**
+ * Mengirim backup ke server backup (backup-receiver) di PC lain.
+ * Mengembalikan lokasi file di PC backup, misalnya "7-salsa/backup_....json".
+ */
+export async function uploadBackup(backup: UserBackup): Promise<string> {
+  const { uploadUrl, token } = receiverConfig();
+
+  const response = await callReceiver(uploadUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "X-Backup-Owner": ownerFolder(backup.owner),
+      "X-Backup-Filename": backupFileName(backup.createdAt),
+    },
+    body: JSON.stringify(backup, null, 2),
+  });
 
   const result = (await response.json().catch(() => ({}))) as {
     savedAs?: string;
@@ -136,6 +146,52 @@ export async function uploadBackup(backup: UserBackup): Promise<string> {
   }
 
   return result.savedAs;
+}
+
+/** Backup yang dibaca kembali dari file JSON: tanggal masih berupa teks ISO. */
+export type StoredBackup = {
+  format: string;
+  createdAt: string;
+  owner: SessionUser;
+  conversations: Array<{
+    with: string;
+    messages: Array<{ id: number; from: string; body: string; sentAt: string }>;
+  }>;
+};
+
+/**
+ * Mengambil backup terbaru milik user dari server backup.
+ * Server backup hanya mengirim isi folder user itu sendiri.
+ */
+export async function downloadLatestBackup(owner: SessionUser): Promise<StoredBackup> {
+  const { uploadUrl, token } = receiverConfig();
+
+  // BACKUP_RECEIVER_URL berakhiran /upload; /latest ada di server yang sama.
+  const response = await callReceiver(new URL("/latest", uploadUrl), {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-Backup-Owner": ownerFolder(owner),
+    },
+  });
+
+  const result = (await response.json().catch(() => null)) as
+    | (StoredBackup & { message?: string })
+    | null;
+
+  if (response.status === 404) {
+    throw new BackupError("Belum ada backup. Tekan \"Minta backup\" dulu.", 404);
+  }
+  if (!response.ok || !result) {
+    throw new BackupError(
+      `Server backup menolak (${response.status}): ${result?.message ?? "tanpa keterangan"}`,
+      502
+    );
+  }
+  if (result.format !== BACKUP_FORMAT || result.owner?.id !== owner.id) {
+    throw new BackupError("File backup tidak cocok dengan akun ini.", 422);
+  }
+
+  return result;
 }
 
 /** Nama folder per user di PC backup. ID menjamin unik, username memudahkan dibaca. */
