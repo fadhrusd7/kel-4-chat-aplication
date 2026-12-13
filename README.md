@@ -35,7 +35,7 @@ Semua laptop memakai **satu file `.env.local`** dengan format yang sama ([.env.e
 
 Urutan menyiapkan: server database dulu, lalu server backup, lalu laptop pengguna. Setelah itu jalankan `npm run cek` di laptop pengguna.
 
-Perintah firewall, IP, dan izin admin untuk Windows dan Linux ada di **[SETUP.md](SETUP.md)**.
+Langkah demi langkah per anggota (Linux dan Windows), urutan saat demo, dan solusi error ada di **[PANDUAN.md](PANDUAN.md)**. Perintah firewall, IP, dan izin admin yang lebih rinci ada di **[SETUP.md](SETUP.md)**.
 
 ### 1. Server database
 
